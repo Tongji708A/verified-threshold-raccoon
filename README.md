@@ -25,15 +25,19 @@ We constructed the first independent, zero-`sorry` Lean 4.31.0 (`mathlib v4.31.0
 
 Total machine-checked declarations audited: **41** (`0` `sorry`, `autoImplicit = false`, `relaxedAutoImplicit = false`, `-DwarningAsError=true`).
 
-## Specification Nuances Found & Formalization Refinements
+## Open Problems Encountered During Verification & Our Solutions
 
-During mechanization, three subtle gaps in informal proofs were identified and resolved:
+During Lean 4 mechanization of Threshold Raccoon, three implicit gaps in pen-and-paper proofs surfaced and were formally resolved:
 
-1. **2-torsion assumption & diagonal side-conditions in zero-sum masking (`ZeroSumMasking.lean`)**: Standard informal arguments deduce `∑_{i,j ∈ S} m_{i,j} = 0` from `m_{i,j} = -m_{j,i}` via `2 Σ = 0 => Σ = 0` (implicitly assuming `2` is not a zero divisor) and separately require `m_{i,i} = 0`.
-   - **Our refinement**: We construct `pairwiseMask prf i j := prf i j - prf j i` over an *arbitrary* additive abelian group `AddCommGroup M` and prove `pairwiseMask_sum_zero` purely via `Finset.sum_sub_distrib` and index transposition (`Finset.sum_comm`), removing all characteristic/2-torsion assumptions and discharging `m_{i,i} = 0` automatically (`pairwiseMask_diag`).
-2. **Half-open tie-breaking asymmetry & non-commutativity of `dropBits` (`RoundingVerification.lean`)**: Informal bounds write symmetric intervals `[-2^(ν-1), 2^(ν-1)]` and treat rounding loosely alongside summation.
-   - **Our refinement**: We prove the exact half-open interval `-H ≤ roundErr x H ∧ roundErr x H < H` (`roundErr_centered_bounds`, `H = 2^(ν-1)`) induced by upward midpoint tie-breaking, and formally prove non-commutativity with addition (`aggregate_before_round_noncommutative`), enforcing that modular share aggregation strictly precedes `dropBits`.
-3. **Uninvertible Lagrange denominators in cyclotomic rings (`ClearedLagrange.lean`)**: Because node-index differences need not be units in general polynomial rings `R_q`, we formalize cleared-denominator Vandermonde-scaled reconstruction (`two_party_cleared_lagrange`, `three_party_cleared_lagrange`, `threshold_partial_response_sum_delta`) and isolate invertibility into a single explicit unit witness (`scaled_secret_recovery_of_unit`).
+1. **Implicit 2-Torsion Division in Zero-Sum Pairwise Masking ([`ZeroSumMasking.lean`](VerifiedThresholdRaccoon/ZeroSumMasking.lean))**:
+   - **Open Problem During Verification**: Informal proofs deduce `∑_{i,j ∈ S} m_{i,j} = 0` from skew-symmetry `m_{i,j} = -m_{j,i}` by writing `2 · ∑ m_{i,j} = 0 ⇒ ∑ m_{i,j} = 0`, which silently fails in rings with 2-torsion (such as power-of-two moduli `ℤ_{2^k}`) and requires a separate diagonal side-condition `m_{i,i} = 0`.
+   - **Our Solution**: We construct `pairwiseMask prf i j := prf i j - prf j i` over an *arbitrary* additive abelian group `[AddCommGroup M]` and prove unconditional cancellation (`pairwiseMask_sum_zero`, `maskedShare_sum_exact`) purely via `Finset.sum_sub_distrib` and index transposition (`Finset.sum_comm`), while discharging `m_{i,i} = 0` automatically (`pairwiseMask_diag`).
+2. **Half-Open Rounding Asymmetry & Non-Commutativity of `dropBits` ([`RoundingVerification.lean`](VerifiedThresholdRaccoon/RoundingVerification.lean))**:
+   - **Open Problem During Verification**: Prose bounds often write symmetric closed intervals `[-2^(ν-1), 2^(ν-1)]` for `dropBits` residuals and treat rounding loosely alongside share addition, whereas rounding individual shares *before* aggregation causes carry-drift mismatches (`aggregate_before_round_noncommutative`).
+   - **Our Solution**: We prove the exact half-open residual interval `-H ≤ roundErr x H ∧ roundErr x H < H` (`roundErr_centered_bounds`) induced by deterministic midpoint tie-breaking and establish the aggregate-then-round verification triangle bound (`verification_slack_triangle`).
+3. **Ephemeral Mask Reuse vs. Two-Challenge SIS Extraction ([`SpecialSoundness.lean`](VerifiedThresholdRaccoon/SpecialSoundness.lean))**:
+   - **Open Problem During Verification**: Reusing the same ephemeral mask/share state across two distinct signing challenges exposes the secret linear combination directly (`ephemeral_reuse_key_leak`).
+   - **Our Solution**: We formalize both the ephemeral-reuse leakage witness (`ephemeral_reuse_key_leak`) to mandate fresh per-session PRF nonces and the constructive two-challenge Module-SIS extractor (`relaxed_sis_two_challenge_extract`).
 
 ## Scope
 
